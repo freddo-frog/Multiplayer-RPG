@@ -1,0 +1,42 @@
+# Step 1 enemies.
+#
+# damage and gold are [min, max], inclusive, rolled with the fight's seeded RNG.
+# Each loot line gets its own independent roll against `chance`.
+# Every loot `item` must exist in items.yaml (the loader checks this).
+# Numbers are placeholders. Tune them with seeded sims, not by feel.
+
+- id: wolf
+  name: Grey Wolf
+  description: "A lean, grey wolf."
+  hp: 10
+  damage: [1, 3]
+  defense: 0
+  xp: 5
+  gold: [0, 1]
+  loot:
+    - {item: wolf_pelt, chance: 0.6}
+
+- id: slime
+  name: Moss Slime
+  description: "A green blob with things floating inside it. Some of them look valuable."
+  hp: 14
+  damage: [1, 2]
+  defense: 1
+  xp: 7
+  gold: [1, 3]
+  loot:
+    - {item: mossy_key, chance: 0.5}      # unique: skipped if the player already has one
+    - {item: healing_herb, chance: 0.3}
+    - {item: leather_vest, chance: 0.15}
+
+- id: bandit
+  name: Bandit
+  description: "A local thug, usually found carrying a sharp knife and intimidating those who pass through the forest."
+  hp: 18
+  damage: [2, 4]
+  defense: 1
+  xp: 12
+  gold: [4, 10]
+  loot:
+    - {item: healing_herb, chance: 0.4}
+    - {item: leather_vest, chance: 0.25}

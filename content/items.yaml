@@ -1,0 +1,44 @@
+- id: rusty_sword
+  name: Rusty Sword
+  type: weapon
+  slot: weapon
+  description: "A rusty old sword. That's it."
+  damage_bonus: 2
+  stackable: false
+  value: 5
+
+- id: leather_vest
+  name: Leather Vest
+  type: armor
+  slot: body
+  description: "Stiff and patched. Still smells lightly of animal."
+  defense_bonus: 1
+  stackable: false
+  value: 8
+
+- id: healing_herb
+  name: Healing Herb
+  type: consumable
+  description: "Bitter leaves. Chew, wince, feel better."
+  effect: {heal: 10}
+  usable_in_combat: true
+  stackable: true
+  max_stack: 10
+  value: 2
+
+- id: wolf_pelt
+  name: Wolf Pelt
+  type: material
+  description: "Coarse grey fur from a wolf."
+  stackable: true
+  max_stack: 20
+  value: 3
+
+- id: mossy_key
+  name: Mossy Key
+  type: key
+  description: "An iron key, it probably unlocks a door near where it was found."
+  stackable: false
+  unique: true       # max 1 per player
+  tradeable: false
+  value: 0

@@ -1,0 +1,73 @@
+# Step 1 locations: Emberfall hub (safe) + the edge of Whispering Woods.
+#
+# Map:
+#                 [hollow_oak]  (locked: needs mossy_key)
+#                      |
+#   [forest_path] - [mossy_clearing]
+#        |
+#   [town_gate]
+#        |
+#   [town_square]  <- start
+#
+# Rules the loader should enforce:
+#   - ids are unique
+#   - every exit points at a real location
+#   - every exit has a matching way back (north <-> south, east <-> west)
+#   - safe locations have no spawns
+# `spawns` is a step-1 stand-in. It gets replaced by encounter_tables later.
+
+- id: town_square
+  name: Town Square
+  region: emberfall
+  safe: true
+  description: "A bustling town square, the cold air cuts sharp and carries the echoes of lively conversation between the townspeople."
+  exits:
+    north: town_gate
+
+- id: town_gate
+  name: Town Gate
+  region: emberfall
+  safe: true
+  description: "Two bored guards lean on the gate posts. Past them, the road narrows and disappears into dark trees."
+  exits:
+    south: town_square
+    north: forest_path
+
+- id: forest_path
+  name: Forest Path
+  region: whispering_woods
+  safe: false
+  description: "The trees close in overhead. Somewhere off the path, something pads along beside you."
+  exits:
+    south: town_gate
+    east: mossy_clearing
+  spawns:
+    chance: 0.4
+    enemies:
+      - {id: wolf, weight: 1}
+
+- id: mossy_clearing
+  name: Mossy Clearing
+  region: whispering_woods
+  safe: false
+  description: "A sunlit gap in the canopy. The moss here is thick and damp."
+  exits:
+    west: forest_path
+    north: hollow_oak
+  spawns:
+    chance: 0.5
+    enemies:
+      - {id: slime, weight: 1}
+
+- id: hollow_oak
+  name: Hollow Oak
+  region: whispering_woods
+  safe: false
+  requires_item: mossy_key   # can't enter without it; the server checks, not the client
+  description: "Inside a dead oak the size of a house. Bedrolls, a stolen crate, and a man who doesn't want visitors."
+  exits:
+    south: mossy_clearing
+  spawns:
+    chance: 1.0   # someone is always home
+    enemies:
+      - {id: bandit, weight: 1}
