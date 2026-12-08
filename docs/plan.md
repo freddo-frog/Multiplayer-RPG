@@ -77,7 +77,7 @@ Docker Postgres is on host port **5433** because Postgres.app owns 5432 ([0007](
 - [x] 5. GitHub Actions: lint + tests with PG/Redis service containers
 - [x] 6. Alembic (async env, baseline migration)
 - [x] 7. `tests/conftest.py`: real PG/Redis, truncate after each test
-- [ ] 8. `content/`: ~5 locations, 3 enemies, 5 items (YAML) + loader + validation test
+- [x] 8. `content/`: ~5 locations, 3 enemies, 5 items, player baseline (YAML) + loader + validation tests
 - [x] 9. Decision notes 0001-0007
 - [x] 10. `docs/devlog.md`
 
@@ -91,8 +91,8 @@ Do these in order. Don't start the next until the current one works and is teste
 
 | # | Step | Done when (tests) | Rough time | Status |
 |---|---|---|---|---|
-| 0 | Setup (checklist above) | CI green | 1-2 days | done (content pending) |
-| 1 | Core loop: look/move, PvE combat, loot, inventory | invalid move rejected; same seed + actions → same outcome; duplicate request_id → applied once; loot adds item once | ~5 days | todo |
+| 0 | Setup (checklist above) | CI green | 1-2 days | done |
+| 1 | Core loop: look/move, PvE combat, loot, inventory | invalid move rejected; same seed + actions → same outcome; duplicate request_id → applied once; loot adds item once | ~5 days | in progress (1a done) |
 | 2 | Guest accounts + session + persistence; upgrade to email/password | reconnect restores state; upgrade keeps the same character; bad token rejected | 2-3 days | todo |
 | 3 | Chat in one room → presence → rooms | message reaches others; presence expires after disconnect; rate limit holds | 2-3 days | todo |
 | 4 | PvP: challenge/accept/turns/timeout/60s reconnect | out-of-turn action rejected; timeout forfeits; reconnect within 60s resumes; double submit of a turn → one | ~5 days | todo |

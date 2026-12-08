@@ -99,6 +99,6 @@ Do these in order. Don't start the next until the current one works and is teste
 
 ## Current status
 
-Setup done (repo, tooling, CI, Alembic baseline, test fixtures, decision notes 0001-0007). Remaining pre-coding: starter content YAML + loader (~5 locations, 3 enemies, 5 items). Then step 1.
+Setup + content done. Step 1 in progress: 1a (player.yaml) done, next 1b (pure state + movement, mine). Sub-plan: [`docs/step1-core-loop.md`](docs/step1-core-loop.md).
 
 _(Update this as you go.)_

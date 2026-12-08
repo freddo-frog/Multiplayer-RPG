@@ -141,3 +141,23 @@ class Location(_Model):
     exits: dict[Direction, Id] = Field(min_length=1)
     spawns: Spawns | None = None
     requires_item: Id | None = None  # the server checks this on move, never the client
+
+
+# ---------- player baseline (player.yaml) ----------
+
+
+class StartingEquipment(_Model):
+    weapon: Id | None = None
+    armor: Id | None = None
+
+
+class PlayerConfig(_Model):
+    start_location: Id
+    respawn_location: Id
+    max_hp: PosInt
+    base_damage: IntRange
+    base_defense: NonNegInt
+    flee_chance: Chance
+    starting_gold: NonNegInt  # strict int: gold is never a float (rule 4)
+    starting_items: dict[Id, PosInt] = Field(default_factory=dict)
+    starting_equipment: StartingEquipment = StartingEquipment()

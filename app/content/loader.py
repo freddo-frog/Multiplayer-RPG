@@ -2,7 +2,8 @@
 
 Two passes:
 1. per file: YAML -> Pydantic models (shape, types, ranges)
-2. across files: references between them (exits, spawns, loot, requires_item)
+2. across files: references between them (exits, spawns, loot, requires_item,
+   player.yaml's locations and items)
 
 Every problem is collected and raised together in one ContentError, so one run shows
 everything that's wrong instead of one error per restart.
@@ -20,7 +21,7 @@ from typing import Any, Protocol
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from app.content.models import Direction, Enemy, Item, Location
+from app.content.models import Armor, Direction, Enemy, Item, Location, PlayerConfig, Weapon
 
 OPPOSITE: dict[Direction, Direction] = {
     "north": "south",
@@ -45,6 +46,7 @@ class Content:
     items: Mapping[str, Item]
     enemies: Mapping[str, Enemy]
     locations: Mapping[str, Location]
+    player: PlayerConfig
 
 
 class _HasId(Protocol):
@@ -78,11 +80,13 @@ def load_content(content_dir: Path) -> Content:
     items = _load_file(content_dir / "items.yaml", _ITEMS, errors)
     enemies = _load_file(content_dir / "enemies.yaml", _ENEMIES, errors)
     locations = _load_file(content_dir / "locations.yaml", _LOCATIONS, errors)
-    if errors:
+    player = _load_player(content_dir / "player.yaml", errors)
+    if errors or player is None:
         # cross-checks on half-loaded data would just add noise
         raise ContentError(errors)
 
     errors = _check_references(items, enemies, locations)
+    errors += _check_player(player, items, locations)
     if errors:
         raise ContentError(errors)
 
@@ -90,21 +94,29 @@ def load_content(content_dir: Path) -> Content:
         items=MappingProxyType(items),
         enemies=MappingProxyType(enemies),
         locations=MappingProxyType(locations),
+        player=player,
     )
+
+
+def _read_yaml(path: Path, errors: list[str]) -> Any:
+    """Parse one file. Returns None (and records an error) if it can't be read."""
+    try:
+        # a SafeLoader subclass: plain yaml.load can build arbitrary Python objects
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)  # noqa: S506
+    except FileNotFoundError:
+        errors.append(f"{path.name}: file not found in {path.parent}")
+    except yaml.YAMLError as e:
+        errors.append(f"{path.name}: invalid YAML: {e}")
+    return None
 
 
 def _load_file[T: _HasId](
     path: Path, adapter: TypeAdapter[list[T]], errors: list[str]
 ) -> dict[str, T]:
     name = path.name
-    try:
-        # a SafeLoader subclass: plain yaml.load can build arbitrary Python objects
-        raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)  # noqa: S506
-    except FileNotFoundError:
-        errors.append(f"{name}: file not found in {path.parent}")
-        return {}
-    except yaml.YAMLError as e:
-        errors.append(f"{name}: invalid YAML: {e}")
+    n_errors = len(errors)
+    raw = _read_yaml(path, errors)
+    if len(errors) > n_errors:
         return {}
 
     if not isinstance(raw, list):
@@ -176,5 +188,67 @@ def _check_references(
 
         if loc.requires_item is not None and loc.requires_item not in items:
             errors.append(f"location {loc.id}: requires_item {loc.requires_item!r} doesn't exist")
+
+    return errors
+
+
+def _load_player(path: Path, errors: list[str]) -> PlayerConfig | None:
+    n_errors = len(errors)
+    raw = _read_yaml(path, errors)
+    if len(errors) > n_errors:
+        return None
+    if not isinstance(raw, dict):
+        errors.append(f"{path.name}: top level must be a mapping")
+        return None
+    try:
+        return PlayerConfig.model_validate(raw)
+    except ValidationError as e:
+        for err in e.errors():
+            where = ".".join(map(str, err["loc"])) or "?"
+            errors.append(f"{path.name}: {where}: {err['msg']}")
+        return None
+
+
+def _check_player(
+    player: PlayerConfig,
+    items: Mapping[str, Item],
+    locations: Mapping[str, Location],
+) -> list[str]:
+    errors: list[str] = []
+
+    for field in ("start_location", "respawn_location"):
+        loc_id = getattr(player, field)
+        loc = locations.get(loc_id)
+        if loc is None:
+            errors.append(f"player: {field} {loc_id!r} doesn't exist")
+        elif not loc.safe:
+            # spawning (or respawning after death) straight into a fight is a death loop
+            errors.append(f"player: {field} {loc_id!r} must be a safe location")
+
+    for item_id, qty in player.starting_items.items():
+        item = items.get(item_id)
+        if item is None:
+            errors.append(f"player: starting item {item_id!r} doesn't exist")
+            continue
+        cap = item.max_stack if item.max_stack is not None else 1
+        if qty > cap:
+            errors.append(f"player: starting item {item_id!r} qty {qty} is over its cap of {cap}")
+
+    slots: tuple[tuple[str, type[Weapon] | type[Armor]], ...] = (
+        ("weapon", Weapon),
+        ("armor", Armor),
+    )
+    for slot, kind in slots:
+        item_id = getattr(player.starting_equipment, slot)
+        if item_id is None:
+            continue
+        item = items.get(item_id)
+        if item is None:
+            errors.append(f"player: starting {slot} {item_id!r} doesn't exist")
+        elif not isinstance(item, kind):
+            errors.append(f"player: starting {slot} {item_id!r} is a {item.type}, not a {slot}")
+        elif item_id not in player.starting_items:
+            # equipped items live in the inventory too, so you can't equip what you don't hold
+            errors.append(f"player: starting {slot} {item_id!r} isn't in starting_items")
 
     return errors

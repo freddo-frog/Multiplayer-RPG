@@ -1,9 +1,3 @@
-"""Content loader: the real YAML loads, and every rule rejects bad content.
-
-No DB or Redis needed. Each test copies the real content/ into a tmp dir, breaks one
-thing, and checks the loader names the problem.
-"""
-
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -62,6 +56,8 @@ def test_real_content_loads() -> None:
     assert isinstance(c.items["mossy_key"], Key)
     assert c.enemies["bandit"].gold == (4, 10)
     assert c.locations["hollow_oak"].requires_item == "mossy_key"
+    assert c.player.start_location == "town_square"
+    assert c.player.starting_equipment.weapon == "rusty_sword"
 
 
 def test_content_is_read_only() -> None:
@@ -217,3 +213,67 @@ def test_all_errors_reported_together(content_dir: Path) -> None:
     edit(content_dir, "enemies.yaml", break_two)
     errors = errors_for(content_dir)
     assert len(errors) == 2, errors
+
+
+# ---------- player.yaml ----------
+
+
+def edit_player(content_dir: Path, change: Callable[[dict[str, Any]], None]) -> None:
+    path = content_dir / "player.yaml"
+    data = yaml.safe_load(path.read_text())
+    change(data)
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+
+
+def test_player_file_missing(content_dir: Path) -> None:
+    (content_dir / "player.yaml").unlink()
+    assert_error(content_dir, "player.yaml", "not found")
+
+
+def test_player_must_be_mapping(content_dir: Path) -> None:
+    (content_dir / "player.yaml").write_text("- start_location: town_square\n")
+    assert_error(content_dir, "player.yaml", "must be a mapping")
+
+
+def test_player_unknown_key(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d.update(max_hpp=20))
+    assert_error(content_dir, "player.yaml", "max_hpp", "Extra inputs")
+
+
+def test_player_gold_must_be_int(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d.update(starting_gold=1.5))
+    assert_error(content_dir, "player.yaml", "starting_gold")
+
+
+def test_player_unknown_start_location(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d.update(start_location="moon"))
+    assert_error(content_dir, "start_location", "'moon'")
+
+
+def test_player_respawn_must_be_safe(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d.update(respawn_location="forest_path"))
+    assert_error(content_dir, "respawn_location", "must be a safe location")
+
+
+def test_player_unknown_starting_item(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d["starting_items"].update(dagger=1))
+    assert_error(content_dir, "starting item 'dagger'")
+
+
+def test_player_starting_qty_over_cap(content_dir: Path) -> None:
+    # rusty_sword isn't stackable, so the cap is 1
+    edit_player(content_dir, lambda d: d["starting_items"].update(rusty_sword=2))
+    assert_error(content_dir, "rusty_sword", "over its cap")
+
+
+def test_player_equipment_wrong_slot(content_dir: Path) -> None:
+    def herb_as_weapon(d: dict[str, Any]) -> None:
+        d["starting_equipment"]["weapon"] = "healing_herb"
+
+    edit_player(content_dir, herb_as_weapon)
+    assert_error(content_dir, "starting weapon 'healing_herb'", "not a weapon")
+
+
+def test_player_equipment_not_held(content_dir: Path) -> None:
+    edit_player(content_dir, lambda d: d["starting_items"].pop("rusty_sword"))
+    assert_error(content_dir, "starting weapon 'rusty_sword'", "isn't in starting_items")
